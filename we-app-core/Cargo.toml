@@ -1,0 +1,10 @@
+[package]
+name = "we-app-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "应用交互逻辑：编辑操作、历史、模块切换。不依赖任何窗口系统"
+
+[dependencies]
+we-model = { path = "../we-model" }
+we-edit = { path = "../we-edit" }
