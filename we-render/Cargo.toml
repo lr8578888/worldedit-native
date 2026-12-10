@@ -1,0 +1,13 @@
+[package]
+name = "we-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "纯 CPU 渲染：把文档排成像素。不依赖 GPU/窗口，可在任何环境出图验证"
+
+[dependencies]
+we-model = { path = "../we-model" }
+we-edit = { path = "../we-edit" }
+we-app-core = { path = "../we-app-core" }
+fontdue = "0.9"
+tiny-skia = "0.11"
