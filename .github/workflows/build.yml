@@ -156,17 +156,10 @@ jobs:
           if [ -f "$ROOT/README.md" ]; then
             cp "$ROOT/README.md" "$OUT/WorldEdit/"
           fi
-          # 附一份简短使用说明
-          cat > "$OUT/WorldEdit/使用说明.txt" <<'TXT'
-WorldEdit 原生版
-
-双击 WorldEdit.exe 运行。
-
-需要 Windows 10 1809+ 或 Windows 11。
-程序会自动查找系统中文字体（微软雅黑/宋体/黑体），无需额外安装。
-
-数据保存在程序所在目录。
-TXT
+          # 使用说明从仓库静态文件复制（不在 YAML 里内联多行文本，避免破坏缩进）
+          if [ -f "$ROOT/docs/使用说明.txt" ]; then
+            cp "$ROOT/docs/使用说明.txt" "$OUT/WorldEdit/"
+          fi
           echo "=== 打包内容 ==="
           ls -lhR "$OUT" | head -30
           cd "$OUT"
