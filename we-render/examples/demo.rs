@@ -39,7 +39,11 @@ fn main() {
     for (tag, theme) in [("light", Theme::light()), ("dark", Theme::dark())] {
         let mut p = Painter::new(880, 300, PaintCtx { theme, fill_bg: true });
         let (pm, st) = p.render_document(&app.doc, &mut font, &prm);
-        let out = format!("/storage/emulated/0/Download/dsh/WorldEdit-Native/demo-{tag}.png");
+        // 写到当前工作目录，不写死路径（CI 里不存在 Android 的 /storage 路径）
+        let out = std::env::current_dir()
+            .unwrap_or_else(|_| std::path::PathBuf::from("."))
+            .join(format!("demo-{tag}.png"));
+        let out = out.display().to_string();
         save_png(&pm, std::path::Path::new(&out)).unwrap();
         println!("{tag}: {} 行 / {} 字形 -> {}", st.lines, st.glyphs_drawn, out);
     }
