@@ -1,0 +1,9 @@
+[package]
+name = "we-edit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "自研区间式富文本引擎：HTML ⇄ 纯文本 + 样式区间，含光标、选区、编辑操作"
+
+[dependencies]
+we-model = { path = "../we-model" }
