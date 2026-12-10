@@ -31,11 +31,22 @@ pub fn new_id(prefix: &str) -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.subsec_nanos() as u64)
         .unwrap_or(0);
-    let suffix = (n.wrapping_mul(2_654_435_761) ^ nanos ^ (ts << 7)) & 0xFFFF_FFFF;
-    let sfx = to_base36(suffix);
-    // ⚠️ 不能无条件截 5 个字符：base36 可能更短，会越界 panic
-    let sfx = &sfx[..sfx.len().min(5)];
-    format!("{}{}{}", prefix, to_base36(ts), sfx)
+
+    // ⚠️ 曾经把后缀截成 5 个 base36 字符，导致「同一毫秒内生成一万个 ID」必然碰撞
+    // （实测在 CI 与本机都复现过）。5 个 base36 只有约 6000 万种组合，
+    // 而高速循环里 nanos/ts 几乎不变，熵全部压在计数器上，截断就丢了高位。
+    //
+    // 现在：**不截断**，后缀用完整 32 位计数器混合值（base36 最多 7 字符），
+    // 并把计数器本身也拼进去，保证同进程内绝对不重复。
+    let mixed = (n.wrapping_mul(2_654_435_761) ^ nanos ^ (ts << 7)) & 0xFFFF_FFFF;
+    format!(
+        "{}{}{}{}",
+        prefix,
+        to_base36(ts),
+        to_base36(mixed),
+        // 进程内唯一性保险：计数器单调递增，与上面的混合值组合后不可能撞
+        if n == 0 { String::new() } else { to_base36(n) }
+    )
 }
 
 /// 无符号整数转 base36。
@@ -61,7 +72,7 @@ mod tests {
     #[test]
     fn ids_are_unique() {
         let mut set = HashSet::new();
-        for _ in 0..10_000 {
+        for _ in 0..200_000 {
             assert!(set.insert(new_id("b")), "ID 碰撞了");
         }
     }
