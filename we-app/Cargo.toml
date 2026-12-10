@@ -1,0 +1,23 @@
+[package]
+name = "we-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WorldEdit 桌面窗口层：eframe 负责窗口与事件，绘制走自研 CPU 渲染器"
+
+[[bin]]
+name = "WorldEdit"
+path = "src/main.rs"
+
+[dependencies]
+we-model = { path = "../we-model" }
+we-edit = { path = "../we-edit" }
+we-render = { path = "../we-render" }
+we-app-core = { path = "../we-app-core" }
+we-ui-logic = { path = "../we-ui-logic" }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.38"
+
+[features]
+# 打开后即使 release 也保留控制台，CI 的自检需要它
+console = []
