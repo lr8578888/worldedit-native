@@ -47,6 +47,14 @@ jobs:
         with:
           key: test-${{ matrix.os }}
 
+      # Ubuntu runner 默认没有中文字体，装上才能真正验证渲染（否则相关测试全跳过）
+      - name: 安装中文字体 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          fc-list | grep -i cjk | head -3 || echo "字体已安装"
+
       # 只测不依赖窗口的 crate。we-app 需要图形环境，放到 build job 里。
       - name: 跑测试（模型 / 富文本 / 渲染 / 交互 / 界面逻辑）
         run: cargo test -p we-model -p we-edit -p we-render -p we-app-core -p we-ui-logic
