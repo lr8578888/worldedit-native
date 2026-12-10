@@ -1,0 +1,19 @@
+WorldEdit 原生版 · 使用说明
+
+【运行】
+双击 WorldEdit.exe。
+
+【系统要求】
+Windows 10 1809 及以上，或 Windows 11。
+程序会自动查找系统中文字体（微软雅黑 / 宋体 / 黑体），无需额外安装。
+
+【数据位置】
+数据保存在程序所在目录。
+
+【快捷操作】
+Ctrl+S      保存
+Ctrl+Z      撤销
+Ctrl+Shift+Z 重做
+Ctrl+B/I/U  加粗 / 斜体 / 下划线
+Tab         下一块
+Shift+Tab   上一块
