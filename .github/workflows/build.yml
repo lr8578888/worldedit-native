@@ -1,0 +1,180 @@
+name: 构建
+
+# 触发：
+#   push 到 main        → 跑测试 + 构建，产物进 Artifacts
+#   push v* tag         → 额外发 Release
+#   手动                → 自己选要不要发 Release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: '构建完成后创建 Release'
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+
+jobs:
+  # ─────────────────────────────────────────────────────
+  # 第一关：纯逻辑测试。这部分在任何平台都该通过，
+  # 跑不过就没必要浪费 Windows 机时。
+  # ─────────────────────────────────────────────────────
+  test:
+    name: 逻辑测试 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: test-${{ matrix.os }}
+
+      # 只测不依赖窗口的 crate。we-app 需要图形环境，放到 build job 里。
+      - name: 跑测试（模型 / 富文本 / 渲染 / 交互 / 界面逻辑）
+        run: cargo test -p we-model -p we-edit -p we-render -p we-app-core -p we-ui-logic
+
+      - name: 渲染冒烟测试（出图并检查非空白）
+        run: cargo run -p we-render --example demo
+
+      - name: 上传渲染样本
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-samples-${{ matrix.os }}
+          path: |
+            demo-*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ─────────────────────────────────────────────────────
+  # 第二关：Windows 上真编译 + 冒烟启动。
+  # 这一步产出的才是能双击运行的 exe。
+  # ─────────────────────────────────────────────────────
+  build-windows:
+    name: Windows 构建
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: build-windows
+
+      - name: 编译发布版
+        run: cargo build -p we-app --release
+
+      - name: 检查产物
+        shell: bash
+        run: |
+          EXE="target/release/WorldEdit.exe"
+          if [ ! -f "$EXE" ]; then
+            echo "::error::没有产出 $EXE"
+            ls -la target/release/ | head -30
+            exit 1
+          fi
+          ls -lh "$EXE"
+          echo "PE 头检查："
+          head -c 2 "$EXE" | od -An -c
+
+      # 光编译过不代表能跑。这里真的启动它，用 --selftest 做无窗口自检，
+      # 避免 CI 里没有显示器导致挂死。
+      # 用带 console 的构建跑自检，这样 CI 能看到逐项输出
+      - name: 编译带控制台的版本（用于自检）
+        run: cargo build -p we-app --release --features console
+
+      - name: 冒烟测试（无窗口自检）
+        shell: bash
+        run: |
+          EXE="target/release/WorldEdit.exe"
+          echo "运行自检模式…"
+          set +e
+          timeout 120 "$EXE" --selftest
+          code=$?
+          set -e
+          echo "退出码：$code"
+
+          # 双保险：即使退出码异常，也看结果文件
+          REPORT="$TEMP/worldedit-selftest.txt"
+          if [ -f "$REPORT" ]; then
+            echo "自检报告："
+            cat "$REPORT"
+          else
+            echo "::warning::没有找到自检报告文件"
+          fi
+
+          if [ "$code" != "0" ]; then
+            echo "::error::自检失败，退出码 $code"
+            exit 1
+          fi
+          echo "冒烟测试通过 ✓"
+
+      - name: 打包产物
+        shell: bash
+        run: |
+          mkdir -p out/WorldEdit
+          cp target/release/WorldEdit.exe out/WorldEdit/
+          cp -r assets out/WorldEdit/ 2>/dev/null || true
+          cp README.md out/WorldEdit/ 2>/dev/null || true
+          cd out && powershell -Command "Compress-Archive -Path 'WorldEdit' -DestinationPath 'WorldEdit-Windows.zip' -Force"
+          ls -lh out/
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldEdit-Windows
+          path: out/
+          retention-days: 30
+
+      - name: 创建 Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          name: WorldEdit 原生版 ${{ github.ref_name }}
+          files: out/WorldEdit-Windows.zip
+          generate_release_notes: true
+          body: |
+            ## WorldEdit 原生版 ${{ github.ref_name }}
+
+            纯 Rust 重写，不使用 HTML 前端。由 GitHub Actions 在真 Windows 上编译并自检通过。
+
+            ### 使用
+            1. 下载 `WorldEdit-Windows.zip` 并解压
+            2. 双击 `WorldEdit.exe`
+
+            首次运行需要 Windows 10 1809+ 或 Windows 11。
+
+            ### 这一版包含
+            - 自研区间式富文本引擎（粗体/斜体/下划线/删除线/颜色/字号）
+            - 中文排版：逐字断行、标点避头尾
+            - 多模块切换、块的增删与类型转换
+            - 撤销 / 重做
+            - 明暗主题
+
+            ### 技术说明
+            数据模型、编辑引擎、排版渲染、界面逻辑共 5 个 crate，
+            除窗口层外全部可在无图形环境测试（119+ 项）。
+            渲染走纯 CPU 光栅化，不依赖显卡驱动。
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
