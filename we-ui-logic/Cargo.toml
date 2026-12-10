@@ -1,0 +1,12 @@
+[package]
+name = "we-ui-logic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "界面逻辑：状态机、按键映射、几何计算（不依赖窗口系统，可在无图形环境测试）"
+
+[dependencies]
+we-model = { path = "../we-model" }
+we-edit = { path = "../we-edit" }
+we-render = { path = "../we-render" }
+we-app-core = { path = "../we-app-core" }
