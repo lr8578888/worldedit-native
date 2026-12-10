@@ -141,12 +141,38 @@ jobs:
       - name: 打包产物
         shell: bash
         run: |
-          mkdir -p out/WorldEdit
-          cp target/release/WorldEdit.exe out/WorldEdit/
-          cp -r assets out/WorldEdit/ 2>/dev/null || true
-          cp README.md out/WorldEdit/ 2>/dev/null || true
-          cd out && powershell -Command "Compress-Archive -Path 'WorldEdit' -DestinationPath 'WorldEdit-Windows.zip' -Force"
-          ls -lh out/
+          set -e
+          # 用绝对化路径，避免 cd 之后相对路径失效
+          ROOT="$(pwd)"
+          OUT="$ROOT/out"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/WorldEdit"
+          cp "$ROOT/target/release/WorldEdit.exe" "$OUT/WorldEdit/"
+          # 字体不随仓库分发，但打包时若本地存在就带上；
+          # 不存在也没关系——程序会自动找系统的微软雅黑/宋体。
+          if [ -d "$ROOT/assets" ]; then
+            cp -r "$ROOT/assets" "$OUT/WorldEdit/"
+          fi
+          if [ -f "$ROOT/README.md" ]; then
+            cp "$ROOT/README.md" "$OUT/WorldEdit/"
+          fi
+          # 附一份简短使用说明
+          cat > "$OUT/WorldEdit/使用说明.txt" <<'TXT'
+WorldEdit 原生版
+
+双击 WorldEdit.exe 运行。
+
+需要 Windows 10 1809+ 或 Windows 11。
+程序会自动查找系统中文字体（微软雅黑/宋体/黑体），无需额外安装。
+
+数据保存在程序所在目录。
+TXT
+          echo "=== 打包内容 ==="
+          ls -lhR "$OUT" | head -30
+          cd "$OUT"
+          powershell -Command "Compress-Archive -Path 'WorldEdit' -DestinationPath 'WorldEdit-Windows.zip' -Force"
+          echo "=== 最终 ==="
+          ls -lh "$OUT"
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
