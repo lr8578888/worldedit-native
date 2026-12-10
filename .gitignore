@@ -1,1 +1,10 @@
 /target
+*.png
+!assets/**/*.png
+# 字体不进仓库（19MB，会拖垮 git push）。
+# 运行时按 FontSet::default_search_paths() 自动搜索系统字体；
+# CI 里由 workflow 从系统字体复制或下载。
+/assets/fonts/
+*.ttc
+*.ttf
+*.otf
