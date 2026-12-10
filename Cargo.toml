@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["we-model", "we-edit", "we-render", "we-app-core", "we-ui-logic"]
+members = [
+    "we-model",
+    "we-edit",
+    "we-render",
+    "we-app-core",
+    "we-ui-logic",
+    "we-app",
+]
 
 [workspace.package]
 version = "0.1.0"
