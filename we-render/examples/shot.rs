@@ -40,7 +40,9 @@ fn main() {
     for (tag, theme) in [("light", Theme::light()), ("dark", Theme::dark())] {
         let mut painter = Painter::new(800, 420, PaintCtx { theme, fill_bg: true });
         let (pm, stats) = painter.render_document(&d, &mut font, &p);
-        let out = std::path::PathBuf::from(format!("/storage/emulated/0/Download/dsh/WorldEdit-Native/shot-{tag}.png"));
+        let out = std::env::current_dir()
+            .unwrap_or_else(|_| std::path::PathBuf::from("."))
+            .join(format!("shot-{tag}.png"));
         save_png(&pm, &out).unwrap();
         println!("{tag}: 行数={} 字形={} 跳过={} -> {}", stats.lines, stats.glyphs_drawn, stats.glyphs_skipped, out.display());
     }
