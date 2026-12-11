@@ -106,6 +106,15 @@ jobs:
           echo "PE 头检查："
           head -c 2 "$EXE" | od -An -c
 
+      # 先把发布版（GUI 子系统）留一份，否则下面带 console 的构建会覆盖它，
+      # 打出来的包就会是个带黑窗口的控制台程序。
+      - name: 备份 GUI 版
+        shell: bash
+        run: |
+          set -e
+          cp target/release/WorldEdit.exe target/release/WorldEdit-gui.exe
+          ls -lh target/release/WorldEdit-gui.exe
+
       # 光编译过不代表能跑。这里真的启动它，用 --selftest 做无窗口自检，
       # 避免 CI 里没有显示器导致挂死。
       # 用带 console 的构建跑自检，这样 CI 能看到逐项输出
@@ -147,7 +156,7 @@ jobs:
           OUT="$ROOT/out"
           rm -rf "$OUT"
           mkdir -p "$OUT/WorldEdit"
-          cp "$ROOT/target/release/WorldEdit.exe" "$OUT/WorldEdit/"
+          cp "$ROOT/target/release/WorldEdit-gui.exe" "$OUT/WorldEdit/WorldEdit.exe"
           # 字体不随仓库分发，但打包时若本地存在就带上；
           # 不存在也没关系——程序会自动找系统的微软雅黑/宋体。
           if [ -d "$ROOT/assets" ]; then
@@ -160,6 +169,14 @@ jobs:
           if [ -f "$ROOT/docs/使用说明.txt" ]; then
             cp "$ROOT/docs/使用说明.txt" "$OUT/WorldEdit/"
           fi
+          # 断言打进去的是 GUI 子系统（2），不是控制台（3）
+          SUB=$(python -c "import sys;b=open(sys.argv[1],'rb').read();o=int.from_bytes(b[0x3c:0x40],'little');print(int.from_bytes(b[o+0x5c:o+0x5e],'little'))" "$OUT/WorldEdit/WorldEdit.exe")
+          echo "PE subsystem = $SUB (2=GUI, 3=console)"
+          if [ "$SUB" != "2" ]; then
+            echo "::error::打进去的不是 GUI 版！subsystem=$SUB"
+            exit 1
+          fi
+
           echo "=== 打包内容 ==="
           ls -lhR "$OUT" | head -30
           cd "$OUT"
